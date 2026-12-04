@@ -23,6 +23,7 @@ function chooseReply(message, fromAngi) {
       "There's my favorite girl!",
       "Hehe, you know I'm always here!"
     ];
+
     return replies[Math.floor(Math.random() * replies.length)];
   }
 
@@ -59,8 +60,12 @@ app.post("/webhook", async (req, res) => {
   }
 
   const message = body.text || "";
-  const fromAngi = String(body.user_id).trim() === String(angiBotId).trim();
-  const mentioned = message.includes(rexiBotId);
+
+  const fromAngi =
+    String(body.user_id).trim() === String(angiBotId).trim();
+
+  const mentioned =
+    Boolean(rexiBotId) && message.includes(rexiBotId.trim());
 
   console.log("Message:", message);
   console.log("From Angi:", fromAngi);
