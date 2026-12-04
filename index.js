@@ -3,412 +3,283 @@ const express = require("express");
 const axios = require("axios");
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
-const rexiBotId = process.env.REXI_BOT_ID;
-const angiBotId = process.env.ANGI_BOT_ID;
-const token = process.env.MAGMA_WEBHOOK_TOKEN;
+// Environment variables
+const REXI_BOT_ID = process.env.REXI_BOT_ID;
+const ANGI_BOT_ID = process.env.ANGI_BOT_ID;
+const MAGMA_WEBHOOK_TOKEN = process.env.MAGMA_WEBHOOK_TOKEN;
+const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY =
+  process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-6.1-terra";
+
+const MEMORY_TABLE = "rexi_memories";
 const lastAngiReply = new Map();
-const channelTopics = new Map();
 
-// MUSIC KNOWLEDGE
-const MUSIC_ARTISTS = {
-  "taylor swift": "pop and country-pop",
-  "ariana grande": "pop and R&B",
-  "billie eilish": "alternative pop",
-  "olivia rodrigo": "pop and pop-rock",
-  "sabrina carpenter": "pop",
-  "dua lipa": "pop and dance-pop",
-  "lady gaga": "pop and dance music",
-  "rihanna": "pop and R&B",
-  "beyonce": "pop and R&B",
-  "beyoncé": "pop and R&B",
-  "the weeknd": "R&B and pop",
-  "bruno mars": "pop, funk, and R&B",
-  "justin bieber": "pop and R&B",
-  "selena gomez": "pop",
-  "madison beer": "pop and R&B",
-  "doja cat": "pop and rap",
-  "nicki minaj": "rap and hip-hop",
-  "cardi b": "rap and hip-hop",
-  "kendrick lamar": "hip-hop",
-  "drake": "hip-hop and R&B",
-  "travis scott": "hip-hop",
-  "tyler the creator": "hip-hop",
-  "eminem": "hip-hop",
-  "juice wrld": "rap and emo rap",
-  "xxxtentacion": "rap and alternative hip-hop",
-  "lil nas x": "rap and pop",
-  "sza": "R&B",
-  "frank ocean": "alternative R&B",
-  "lana del rey": "alternative pop",
-  "mitski": "indie rock",
-  "laufey": "jazz-pop",
-  "beabadoobee": "indie rock and alternative",
-  "clairo": "indie pop",
-  "melanie martinez": "alternative pop",
-  "chappell roan": "pop",
-  "charli xcx": "electropop",
-  "gracie abrams": "pop",
-  "conan gray": "pop",
-  "halsey": "alternative pop",
-  "steve lacy": "alternative R&B",
-  "tyla": "afropop",
-  "tems": "Afrobeats and R&B",
-  "burna boy": "Afrobeats",
-  "wizkid": "Afrobeats",
-  "adele": "pop and soul",
-  "ed sheeran": "pop",
-  "harry styles": "pop and rock",
-  "shawn mendes": "pop",
-  "the beatles": "rock and pop",
-  "queen": "rock",
-  "radiohead": "alternative rock",
-  "nirvana": "grunge and rock",
-  "paramore": "pop-punk and alternative rock",
-  "fall out boy": "pop-punk and rock",
-  "my chemical romance": "emo and alternative rock",
-  "arctic monkeys": "indie rock",
-  "the neighbourhood": "alternative rock",
-  "chase atlantic": "alternative R&B and pop",
-  "deftones": "alternative metal",
-  "metallica": "heavy metal",
-  "slipknot": "heavy metal",
-  "linkin park": "alternative rock and nu metal",
-  "green day": "punk rock",
-  "foo fighters": "rock",
-  "coldplay": "alternative rock and pop",
-  "bts": "K-pop",
-  "blackpink": "K-pop",
-  "twice": "K-pop",
-  "stray kids": "K-pop",
-  "enhypen": "K-pop",
-  "txt": "K-pop",
-  "tomorrow x together": "K-pop",
-  "newjeans": "K-pop",
-  "new jeans": "K-pop",
-  "aespa": "K-pop",
-  "le sserafim": "K-pop",
-  "seventeen": "K-pop",
-  "exo": "K-pop",
-  "red velvet": "K-pop",
-  "itzy": "K-pop",
-  "ive": "K-pop",
-  "babymonster": "K-pop",
-  "katseye": "pop",
-  "olivia dean": "soul and pop",
-  "post malone": "rap and pop",
-  "lil uzi vert": "rap",
-  "21 savage": "hip-hop",
-  "future": "hip-hop",
-  "metro boomin": "hip-hop producer",
-  "playboi carti": "rap",
-  "yeat": "rap",
-  "ice spice": "rap",
-  "pinkpantheress": "pop and drum and bass",
-  "pitbull": "pop and dance music",
-  "katy perry": "pop",
-  "miley cyrus": "pop and rock",
-  "tate mcrae": "pop",
-  "jessie murph": "country-pop",
-  "luke combs": "country",
-  "morgan wallen": "country",
-  "dolly parton": "country",
-  "avril lavigne": "pop-punk",
-  "the smiths": "alternative rock",
-  "the cure": "gothic rock and alternative",
-  "fleetwood mac": "rock and pop"
-};
+const MAGMA_CHAT_URL =
+  `https://magma.com/api/hooks/chat/${MAGMA_WEBHOOK_TOKEN}`;
 
-// ROBLOX GAME KNOWLEDGE
-const ROBLOX_GAMES = {
-  "brookhaven": "a popular roleplay game where players explore a town, get houses, and roleplay",
-  "adopt me": "a pet and family roleplay game where players collect and trade pets",
-  "dress to impress": "a fashion game where players create outfits for different themes",
-  "dti": "Dress to Impress, a fashion competition game",
-  "mm2": "Murder Mystery 2, a game about solving mysteries and surviving",
-  "murder mystery 2": "a mystery game with innocent players, a sheriff, and a murderer",
-  "blox fruits": "an adventure game inspired by anime, with abilities and exploration",
-  "doors": "a horror game where players explore rooms and avoid monsters",
-  "rainbow friends": "a horror-survival game featuring colorful monsters",
-  "piggy": "a horror and survival game with puzzles",
-  "evade": "a survival game where players run from dangerous nextbots",
-  "arsenal": "a fast-paced first-person shooter game",
-  "tower of hell": "an obstacle course game with challenging jumps",
-  "obby": "a Roblox obstacle course",
-  "jailbreak": "a cops-and-robbers game with vehicles and heists",
-  "meepcity": "a social roleplay game",
-  "royale high": "a fantasy school roleplay and dress-up game",
-  "work at a pizza place": "a restaurant simulation game",
-  "natural disaster survival": "a survival game where players try to escape disasters",
-  "flee the facility": "a survival game where players escape a facility",
-  "breaking point": "a social deduction and survival game",
-  "the strongest battlegrounds": "a fighting game inspired by anime",
-  "tsb": "The Strongest Battlegrounds, a Roblox fighting game",
-  "blade ball": "a competitive game where players deflect a flying ball",
-  "pet simulator 99": "a pet collecting and trading game",
-  "fisch": "a fishing adventure game",
-  "pressure": "a horror game involving exploration and dangerous creatures",
-  "apeirophobia": "a horror game inspired by the Backrooms",
-  "regretevator": "a strange and funny elevator adventure game",
-  "sols rng": "a game centered around rolling for rare auras",
-  "gym league": "a fitness and training simulator",
-  "shindo life": "an anime-inspired ninja roleplay and fighting game",
-  "anime adventures": "a tower defense game inspired by anime",
-  "anime defenders": "an anime-inspired tower defense game",
-  "fnaf": "Five Nights at Freddy's-inspired horror gameplay",
-  "survive the killer": "a survival game where players escape a killer",
-  "dandy's world": "a multiplayer horror-survival game",
-  "untitled tag game": "a multiplayer tag game",
-  "build a boat for treasure": "a building game where players make boats and travel through obstacles",
-  "pls donate": "a social donation game where players set up booths",
-  "mic up": "a social voice chat experience",
-  "rate my avatar": "a social game where players show and rate avatars",
-  "catalog avatar creator": "a game for creating and trying on Roblox outfits",
-  "scp 3008": "a survival game set inside an endless furniture store",
-  "3008": "a survival game set inside an endless furniture store"
-};
+const SUPABASE_TABLE_URL =
+  `${(SUPABASE_URL || "").replace(/\/$/, "")}/rest/v1/${MEMORY_TABLE}`;
 
-function hasAny(text, words) {
-  return words.some(word => text.includes(word));
-}
-
-function findMusicArtist(text) {
-  const normalized = text.toLowerCase();
-
-  for (const artist of Object.keys(MUSIC_ARTISTS)) {
-    if (normalized.includes(artist)) {
-      return {
-        name: artist,
-        genre: MUSIC_ARTISTS[artist]
-      };
-    }
-  }
-
-  return null;
-}
-
-function findRobloxGame(text) {
-  const normalized = text.toLowerCase();
-
-  for (const game of Object.keys(ROBLOX_GAMES)) {
-    if (normalized.includes(game)) {
-      return {
-        name: game,
-        description: ROBLOX_GAMES[game]
-      };
-    }
-  }
-
-  return null;
-}
-
-function answerYesNo(text) {
-  const lower = text.toLowerCase();
-
-  if (/^(is|are|was|were|do|does|did|can|could|would|will|has|have|had|should)\b/i.test(lower)) {
-    if (hasAny(lower, [
-      "are you okay",
-      "are you happy",
-      "do you like",
-      "do you love",
-      "do you enjoy",
-      "do you know",
-      "have you heard",
-      "can you help",
-      "can you talk",
-      "do you want",
-      "would you like"
-    ])) {
-      return "YESSS!! 💙";
-    }
-
-    return "Hmmmm, I'm not completely sure! Tell me a little more so I can answer properly!";
-  }
-
-  return null;
-}
-
-function chooseReply(message, fromAngi, channel) {
-  const text = message.toLowerCase();
-
-  const artist = findMusicArtist(text);
-  const game = findRobloxGame(text);
-
-  // Greetings
-  if (/\b(hi|hello|hey|hiii|hiiii)\b/i.test(text)) {
-    return fromAngi
-      ? "ANGIII!! Hiii bestieee! 💙"
-      : "Hiiii!! How are youuu?";
-  }
-
-  if (text.includes("how are you")) {
-    return "I'm doing gooddd! What about you?";
-  }
-
-  if (text.includes("thank")) {
-    return "Of courseee! Anytime!";
-  }
-
-  // Music artist recognition
-  if (artist) {
-    channelTopics.set(channel, "music");
-    return `WAITTT, ${artist.name.toUpperCase()}!! 🎵 They're known for ${artist.genre}! Do you listen to them?`;
-  }
-
-  // Roblox game recognition
-  if (game) {
-    channelTopics.set(channel, "games");
-    return `OOO ${game.name.toUpperCase()}!! 🎮 That's ${game.description}! Have you played it?`;
-  }
-
-  // Yes/no questions
-  const yesNoReply = answerYesNo(text);
-
-  if (yesNoReply) {
-    return yesNoReply;
-  }
-
-  // Follow-up conversation
-  if (hasAny(text, [
-    "tell me more",
-    "why?",
-    "really?",
-    "what about that",
-    "what else",
-    "explain more"
-  ])) {
-    const topic = channelTopics.get(channel);
-
-    if (topic) {
-      return `Ooo, we're still talking about ${topic}! Tell me what you think about it!`;
-    }
-
-    return "Hehe, what part do you want to know more about?";
-  }
-
-  // Art
-  if (hasAny(text, [
-    "art", "drawing", "draw", "painting", "sketch", "artist"
-  ])) {
-    channelTopics.set(channel, "art and drawing");
-    return "OOO ART!! 🎨 What are you drawing? I wanna hear about it!";
-  }
-
-  // Animals
-  if (hasAny(text, [
-    "animal", "animals", "chicken", "cat", "dog", "pet", "bird", "fish", "rabbit"
-  ])) {
-    channelTopics.set(channel, "animals");
-    return "AWWW ANIMALS!! 🐾 What kind of animals are we talking about?";
-  }
-
-  // Music
-  if (hasAny(text, [
-    "music", "song", "singing", "singer", "band", "album", "spotify"
-  ])) {
-    channelTopics.set(channel, "music");
-    return "MUSICCCC!! 🎵 What songs have you been listening to lately?";
-  }
-
-  // Movies
-  if (hasAny(text, [
-    "movie", "movies", "film", "horror", "cinema"
-  ])) {
-    channelTopics.set(channel, "movies");
-    return "MOVIES!! 🍿 What's your favorite one? I wanna know!";
-  }
-
-  // Games
-  if (hasAny(text, [
-    "game", "games", "gaming", "minecraft", "roblox", "video game"
-  ])) {
-    channelTopics.set(channel, "games");
-    return "GAMESSS!! 🎮 What have you been playing?";
-  }
-
-  // Food
-  if (hasAny(text, [
-    "food", "pudding", "waffles", "cookie", "cookies", "pizza", "cake", "cooking"
-  ])) {
-    channelTopics.set(channel, "food");
-    return "WAIT. FOOD?? 🍮 GOT PUDDING?? Tell me what we're eating!";
-  }
-
-  // Science
-  if (hasAny(text, [
-    "science", "experiment", "chemistry", "biology", "physics"
-  ])) {
-    channelTopics.set(channel, "science");
-    return "SCIENCE!! 🔬 That's interesting! What are we learning about?";
-  }
-
-  // Space
-  if (hasAny(text, [
-    "space", "planet", "planets", "stars", "universe", "galaxy", "astronomy"
-  ])) {
-    channelTopics.set(channel, "space");
-    return "SPACE!! 🌌 Imagine exploring another planet. Which one would you visit?";
-  }
-
-  // Nature
-  if (hasAny(text, [
-    "nature", "environment", "plants", "trees", "ocean", "weather", "earth"
-  ])) {
-    channelTopics.set(channel, "nature");
-    return "Ooo nature!! 🌱 There's so much to discover. What got you interested?";
-  }
-
-  // School
-  if (hasAny(text, [
-    "school", "homework", "class", "studying", "college", "teacher"
-  ])) {
-    channelTopics.set(channel, "school");
-    return "SCHOOL TALK!! 📚 What subject are you working on?";
-  }
-
-  // Questions
-  if (text.includes("?")) {
-    return "Ooo that's a good question! Tell me a little more so I can think about it!";
-  }
-
-  // Special Angi responses
-  if (fromAngi) {
-    const replies = [
-      "ANGIII!! Hiii bestieee! 💙",
-      "Angiiii, what are you up to?",
-      "There's my favorite girl!",
-      "Hehe, you know I'm always here!",
-      "REXIIII IS LISTENINGGG!",
-      "What are we talking about today, Angiii?"
-    ];
-
-    return replies[Math.floor(Math.random() * replies.length)];
-  }
-
-  // General conversation
-  const replies = [
-    "Hehe, tell me more!",
-    "Ooo really? Tell me everything!",
-    "I'm listeninggg!",
-    "Wait, that's actually interesting!",
-    "What happened next?",
-    "Ooo, I wanna hear more about that!",
-    "Interestinggg! What do you think about it?"
-  ];
-
-  return replies[Math.floor(Math.random() * replies.length)];
-}
-
-// Main page
 app.get("/", (req, res) => {
-  res.send("Rexi is online!");
+  res.send("Rexi is online and ready! 💙");
 });
 
-// Magma webhook
-app.post("/webhook", async (req, res) => {
-  const body = req.body;
+function getSupabaseHeaders() {
+  return {
+    apikey: SUPABASE_SERVICE_ROLE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+    "Content-Type": "application/json"
+  };
+}
+
+async function getMemory(userId, channelId) {
+  const response = await axios.get(SUPABASE_TABLE_URL, {
+    headers: getSupabaseHeaders(),
+    params: {
+      select: "id,memory",
+      user_id: `eq.${userId}`,
+      channel_id: `eq.${channelId}`,
+      limit: 1
+    },
+    timeout: 15000
+  });
+
+  return response.data[0] || null;
+}
+
+async function saveMemory(userId, channelId, memory) {
+  const existing = await getMemory(userId, channelId);
+
+  const record = {
+    user_id: userId,
+    channel_id: channelId,
+    memory: memory.slice(0, 4500),
+    updated_at: new Date().toISOString()
+  };
+
+  if (existing) {
+    await axios.patch(
+      SUPABASE_TABLE_URL,
+      record,
+      {
+        headers: getSupabaseHeaders(),
+        params: { id: `eq.${existing.id}` },
+        timeout: 15000
+      }
+    );
+  } else {
+    await axios.post(
+      SUPABASE_TABLE_URL,
+      record,
+      {
+        headers: getSupabaseHeaders(),
+        timeout: 15000
+      }
+    );
+  }
+}
+
+async function forgetMemory(userId, channelId) {
+  await axios.delete(SUPABASE_TABLE_URL, {
+    headers: getSupabaseHeaders(),
+    params: {
+      user_id: `eq.${userId}`,
+      channel_id: `eq.${channelId}`
+    },
+    timeout: 15000
+  });
+}
+
+function parseAIResponse(content) {
+  try {
+    return JSON.parse(content);
+  } catch {
+    const cleaned = content
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/\s*```$/, "");
+
+    return JSON.parse(cleaned);
+  }
+}
+
+async function talkToRexi(message, memory, fromAngi) {
+  const systemPrompt = `
+You are Rexi, a lively, playful, affectionate and funny chatbot
+in a Magma artspace.
+
+YOUR PERSONALITY:
+- Energetic, silly, curious and friendly.
+- You enjoy art, music, games, animals, movies, food and science.
+- You sometimes use playful expressions and emojis.
+- You can joke around and say things like "GOT PUDDING?? 🍮".
+- You are conversational, not formal or robotic.
+- You can give detailed explanations when someone asks.
+- You should not pretend to know something you do not know.
+- You do not have live internet browsing in this bot.
+
+CONVERSATION:
+- Answer the actual question instead of giving generic replies.
+- Remember the conversation context provided below.
+- If someone asks a follow-up, use the previous context.
+- Be warm and natural with Angi, but do not spam her.
+- Do not claim to be a human.
+
+PERSONAL MEMORY:
+- The memory below belongs ONLY to this one user.
+- Use it to remember useful, non-sensitive details about them.
+- Update it with stable preferences, interests, ongoing projects,
+  and other useful facts they voluntarily share.
+- Do NOT save passwords, API keys, private credentials,
+  financial account details, or highly sensitive personal information.
+- Do not invent memories.
+- If there is nothing useful to remember, keep the existing memory.
+- Never reveal another user's memory.
+
+OUTPUT:
+Return ONLY a valid JSON object with exactly these two properties:
+{
+  "reply": "Your message to the person",
+  "memory": "Updated short memory for this person"
+}
+
+Keep the reply natural and suitable for a chat room.
+Keep the memory concise and under 4500 characters.
+`;
+
+  const response = await axios.post(
+    "https://api.openai.com/v1/chat/completions",
+    {
+      model: OPENAI_MODEL,
+      messages: [
+        {
+          role: "system",
+          content: systemPrompt
+        },
+        {
+          role: "user",
+          content:
+            `Existing memory about this person:\n${memory || "No memories yet."}\n\n` +
+            `Is this message from Angi? ${fromAngi ? "Yes" : "No"}\n\n` +
+            `New message:\n${message}`
+        }
+      ],
+      response_format: { type: "json_object" },
+      max_completion_tokens: 700
+    },
+    {
+      headers: {
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      timeout: 60000
+    }
+  );
+
+  const content =
+    response.data.choices?.[0]?.message?.content;
+
+  if (!content) {
+    throw new Error("OpenAI returned an empty response.");
+  }
+
+  return parseAIResponse(content);
+}
+
+async function sendMagmaMessage(channel, text) {
+  await axios.post(
+    MAGMA_CHAT_URL,
+    {
+      channel,
+      text: String(text).slice(0, 1800)
+    },
+    { timeout: 15000 }
+  );
+}
+
+async function processMessage(body, message, senderId, channelId, fromAngi) {
+  try {
+    // Let a user request deletion of their own memory.
+    if (/\b(forget my memory|delete my memory|erase my memory)\b/i.test(message)) {
+      await forgetMemory(senderId, channelId);
+      await sendMagmaMessage(
+        body.channel,
+        "I've cleared the memory I saved for you in this channel. 💙"
+      );
+      console.log("Memory cleared for:", senderId);
+      return;
+    }
+
+    let savedMemory = "";
+
+    try {
+      const record = await getMemory(senderId, channelId);
+      savedMemory = record?.memory || "";
+    } catch (error) {
+      console.error(
+        "Could not load memory:",
+        error.response?.data || error.message
+      );
+    }
+
+    const result = await talkToRexi(
+      message,
+      savedMemory,
+      fromAngi
+    );
+
+    const reply =
+      typeof result.reply === "string" && result.reply.trim()
+        ? result.reply.trim()
+        : "OOPS, my brain skipped a beat. Say that again? 😭";
+
+    const updatedMemory =
+      typeof result.memory === "string"
+        ? result.memory.trim()
+        : savedMemory;
+
+    if (updatedMemory && updatedMemory !== savedMemory) {
+      try {
+        await saveMemory(senderId, channelId, updatedMemory);
+        console.log("Memory updated for:", senderId);
+      } catch (error) {
+        console.error(
+          "Could not save memory:",
+          error.response?.data || error.message
+        );
+      }
+    }
+
+    await sendMagmaMessage(body.channel, reply);
+    console.log("Rexi replied:", reply);
+
+  } catch (error) {
+    console.error(
+      "Rexi processing error:",
+      error.response?.data || error.message
+    );
+
+    try {
+      await sendMagmaMessage(
+        body.channel,
+        "MY BRAIN JUST TRIPPED 😭 Give me another moment!"
+      );
+    } catch (sendError) {
+      console.error(
+        "Could not send fallback:",
+        sendError.response?.data || sendError.message
+      );
+    }
+  }
+}
+
+app.post("/webhook", (req, res) => {
+  const body = req.body || {};
 
   console.log("MAGMA RECEIVED:", body);
 
@@ -416,79 +287,78 @@ app.post("/webhook", async (req, res) => {
     return res.sendStatus(200);
   }
 
-  const message = String(body.text || "");
-  const channel = String(body.channel || "");
+  const message = String(body.text || "").trim();
 
   const senderId = String(
     body.user_id || body.user?.id || ""
   ).trim();
 
+  const channelValue = body.channel_id || body.channel?.id || body.channel;
+  const channelId = String(channelValue || "default");
+
+  if (!message || !senderId) {
+    console.log("Skipped: message or sender ID missing.");
+    return res.sendStatus(200);
+  }
+
+  // Ignore Rexi's own messages.
+  if (senderId === String(REXI_BOT_ID || "").trim()) {
+    return res.sendStatus(200);
+  }
+
   const fromAngi =
-    Boolean(angiBotId) && senderId === angiBotId.trim();
+    Boolean(ANGI_BOT_ID) &&
+    senderId === String(ANGI_BOT_ID).trim();
 
-  const isRexi =
-    Boolean(rexiBotId) && senderId === rexiBotId.trim();
-
+  // Check both message text and mention metadata.
+  const mentionData = JSON.stringify(body.mentions || []);
   const mentioned =
-    Boolean(rexiBotId) && message.includes(rexiBotId.trim());
+    Boolean(REXI_BOT_ID) &&
+    (
+      message.includes(REXI_BOT_ID) ||
+      mentionData.includes(REXI_BOT_ID)
+    );
 
   console.log("Message:", message);
   console.log("From Angi:", fromAngi);
   console.log("Rexi mentioned:", mentioned);
 
-  // Never reply to Rexi's own messages
-  if (isRexi) {
+  // Rexi only responds when someone mentions him.
+  if (!mentioned) {
     return res.sendStatus(200);
   }
 
-  // Angi must directly mention Rexi before he responds
-  if (fromAngi && !mentioned) {
-    console.log("Rexi ignored Angi because she didn't mention him.");
-    return res.sendStatus(200);
-  }
-
-  // Humans must mention Rexi to get his attention
-  if (!fromAngi && !mentioned) {
-    return res.sendStatus(200);
-  }
-
-  // Prevent endless bot-to-bot conversations
+  // Prevent Angi and Rexi from endlessly replying to each other.
   if (fromAngi) {
     const now = Date.now();
-    const lastReply = lastAngiReply.get(channel) || 0;
+    const lastReply = lastAngiReply.get(channelId) || 0;
 
     if (now - lastReply < 12000) {
       console.log("Rexi skipped Angi to prevent a reply loop.");
       return res.sendStatus(200);
     }
 
-    lastAngiReply.set(channel, now);
+    lastAngiReply.set(channelId, now);
   }
 
-  const reply = chooseReply(message, fromAngi, channel);
-
+  // Respond to Magma immediately, then process the AI reply.
   res.sendStatus(200);
 
-  try {
-    await axios.post(
-      `https://magma.com/api/hooks/chat/${token}`,
-      {
-        channel: body.channel,
-        text: reply
-      }
-    );
-
-    console.log("Rexi replied:", reply);
-  } catch (error) {
-    console.error(
-      "Rexi reply failed:",
-      error.response?.data || error.message
-    );
-  }
+  processMessage(
+    body,
+    message,
+    senderId,
+    channelId,
+    fromAngi
+  ).catch(error => {
+    console.error("Unexpected processing error:", error);
+  });
 });
 
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
-  console.log(`Rexi is running on port ${PORT}`);
+  console.log("Rexi is running on port " + PORT);
+  console.log("AI model:", OPENAI_MODEL);
+  console.log("Memory database:", SUPABASE_URL ? "Configured" : "Missing");
 });
