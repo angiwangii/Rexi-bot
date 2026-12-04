@@ -36,7 +36,6 @@ const MUSIC_ARTISTS = {
   "drake": "hip-hop and R&B",
   "travis scott": "hip-hop",
   "tyler the creator": "hip-hop",
-  "tyler, the creator": "hip-hop",
   "eminem": "hip-hop",
   "juice wrld": "rap and emo rap",
   "xxxtentacion": "rap and alternative hip-hop",
@@ -54,7 +53,6 @@ const MUSIC_ARTISTS = {
   "gracie abrams": "pop",
   "conan gray": "pop",
   "halsey": "alternative pop",
-  "h.e.r.": "R&B",
   "steve lacy": "alternative R&B",
   "tyla": "afropop",
   "tems": "Afrobeats and R&B",
@@ -100,7 +98,6 @@ const MUSIC_ARTISTS = {
   "babymonster": "K-pop",
   "katseye": "pop",
   "olivia dean": "soul and pop",
-  "sza": "R&B",
   "post malone": "rap and pop",
   "lil uzi vert": "rap",
   "21 savage": "hip-hop",
@@ -118,12 +115,10 @@ const MUSIC_ARTISTS = {
   "luke combs": "country",
   "morgan wallen": "country",
   "dolly parton": "country",
-  "taylor dayne": "pop",
   "avril lavigne": "pop-punk",
   "the smiths": "alternative rock",
   "the cure": "gothic rock and alternative",
-  "fleetwood mac": "rock and pop",
-  "bts": "K-pop"
+  "fleetwood mac": "rock and pop"
 };
 
 // ROBLOX GAME KNOWLEDGE
@@ -165,7 +160,6 @@ const ROBLOX_GAMES = {
   "fnaf": "Five Nights at Freddy's-inspired horror gameplay",
   "survive the killer": "a survival game where players escape a killer",
   "dandy's world": "a multiplayer horror-survival game",
-  "piggy": "a horror and puzzle survival game",
   "untitled tag game": "a multiplayer tag game",
   "build a boat for treasure": "a building game where players make boats and travel through obstacles",
   "pls donate": "a social donation game where players set up booths",
@@ -210,32 +204,9 @@ function findRobloxGame(text) {
   return null;
 }
 
-function answerYesNo(text, artist, game) {
+function answerYesNo(text) {
   const lower = text.toLowerCase();
 
-  // Questions about recognizing artists
-  if (artist && hasAny(lower, [
-    "do you know",
-    "have you heard of",
-    "who is",
-    "is",
-    "do you listen to"
-  ])) {
-    return `YESSS!! I know ${artist.name}! They're known for ${artist.genre}! 🎵`;
-  }
-
-  // Questions about recognizing Roblox games
-  if (game && hasAny(lower, [
-    "do you know",
-    "have you played",
-    "is",
-    "what is",
-    "do you play"
-  ])) {
-    return `YESSS!! ${game.name} is ${game.description}! 🎮`;
-  }
-
-  // Basic yes/no question patterns
   if (/^(is|are|was|were|do|does|did|can|could|would|will|has|have|had|should)\b/i.test(lower)) {
     if (hasAny(lower, [
       "are you okay",
@@ -283,19 +254,17 @@ function chooseReply(message, fromAngi, channel) {
   // Music artist recognition
   if (artist) {
     channelTopics.set(channel, "music");
-
     return `WAITTT, ${artist.name.toUpperCase()}!! 🎵 They're known for ${artist.genre}! Do you listen to them?`;
   }
 
   // Roblox game recognition
   if (game) {
     channelTopics.set(channel, "games");
-
     return `OOO ${game.name.toUpperCase()}!! 🎮 That's ${game.description}! Have you played it?`;
   }
 
   // Yes/no questions
-  const yesNoReply = answerYesNo(text, artist, game);
+  const yesNoReply = answerYesNo(text);
 
   if (yesNoReply) {
     return yesNoReply;
@@ -319,14 +288,9 @@ function chooseReply(message, fromAngi, channel) {
     return "Hehe, what part do you want to know more about?";
   }
 
-  // Art and drawing
+  // Art
   if (hasAny(text, [
-    "art",
-    "drawing",
-    "draw",
-    "painting",
-    "sketch",
-    "artist"
+    "art", "drawing", "draw", "painting", "sketch", "artist"
   ])) {
     channelTopics.set(channel, "art and drawing");
     return "OOO ART!! 🎨 What are you drawing? I wanna hear about it!";
@@ -334,15 +298,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Animals
   if (hasAny(text, [
-    "animal",
-    "animals",
-    "chicken",
-    "cat",
-    "dog",
-    "pet",
-    "bird",
-    "fish",
-    "rabbit"
+    "animal", "animals", "chicken", "cat", "dog", "pet", "bird", "fish", "rabbit"
   ])) {
     channelTopics.set(channel, "animals");
     return "AWWW ANIMALS!! 🐾 What kind of animals are we talking about?";
@@ -350,13 +306,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Music
   if (hasAny(text, [
-    "music",
-    "song",
-    "singing",
-    "singer",
-    "band",
-    "album",
-    "spotify"
+    "music", "song", "singing", "singer", "band", "album", "spotify"
   ])) {
     channelTopics.set(channel, "music");
     return "MUSICCCC!! 🎵 What songs have you been listening to lately?";
@@ -364,11 +314,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Movies
   if (hasAny(text, [
-    "movie",
-    "movies",
-    "film",
-    "horror",
-    "cinema"
+    "movie", "movies", "film", "horror", "cinema"
   ])) {
     channelTopics.set(channel, "movies");
     return "MOVIES!! 🍿 What's your favorite one? I wanna know!";
@@ -376,12 +322,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Games
   if (hasAny(text, [
-    "game",
-    "games",
-    "gaming",
-    "minecraft",
-    "roblox",
-    "video game"
+    "game", "games", "gaming", "minecraft", "roblox", "video game"
   ])) {
     channelTopics.set(channel, "games");
     return "GAMESSS!! 🎮 What have you been playing?";
@@ -389,14 +330,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Food
   if (hasAny(text, [
-    "food",
-    "pudding",
-    "waffles",
-    "cookie",
-    "cookies",
-    "pizza",
-    "cake",
-    "cooking"
+    "food", "pudding", "waffles", "cookie", "cookies", "pizza", "cake", "cooking"
   ])) {
     channelTopics.set(channel, "food");
     return "WAIT. FOOD?? 🍮 GOT PUDDING?? Tell me what we're eating!";
@@ -404,11 +338,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Science
   if (hasAny(text, [
-    "science",
-    "experiment",
-    "chemistry",
-    "biology",
-    "physics"
+    "science", "experiment", "chemistry", "biology", "physics"
   ])) {
     channelTopics.set(channel, "science");
     return "SCIENCE!! 🔬 That's interesting! What are we learning about?";
@@ -416,13 +346,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Space
   if (hasAny(text, [
-    "space",
-    "planet",
-    "planets",
-    "stars",
-    "universe",
-    "galaxy",
-    "astronomy"
+    "space", "planet", "planets", "stars", "universe", "galaxy", "astronomy"
   ])) {
     channelTopics.set(channel, "space");
     return "SPACE!! 🌌 Imagine exploring another planet. Which one would you visit?";
@@ -430,13 +354,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // Nature
   if (hasAny(text, [
-    "nature",
-    "environment",
-    "plants",
-    "trees",
-    "ocean",
-    "weather",
-    "earth"
+    "nature", "environment", "plants", "trees", "ocean", "weather", "earth"
   ])) {
     channelTopics.set(channel, "nature");
     return "Ooo nature!! 🌱 There's so much to discover. What got you interested?";
@@ -444,12 +362,7 @@ function chooseReply(message, fromAngi, channel) {
 
   // School
   if (hasAny(text, [
-    "school",
-    "homework",
-    "class",
-    "studying",
-    "college",
-    "teacher"
+    "school", "homework", "class", "studying", "college", "teacher"
   ])) {
     channelTopics.set(channel, "school");
     return "SCHOOL TALK!! 📚 What subject are you working on?";
@@ -513,6 +426,9 @@ app.post("/webhook", async (req, res) => {
   const fromAngi =
     Boolean(angiBotId) && senderId === angiBotId.trim();
 
+  const isRexi =
+    Boolean(rexiBotId) && senderId === rexiBotId.trim();
+
   const mentioned =
     Boolean(rexiBotId) && message.includes(rexiBotId.trim());
 
@@ -520,7 +436,18 @@ app.post("/webhook", async (req, res) => {
   console.log("From Angi:", fromAngi);
   console.log("Rexi mentioned:", mentioned);
 
-  // Reply automatically to Angi or when a human mentions Rexi
+  // Never reply to Rexi's own messages
+  if (isRexi) {
+    return res.sendStatus(200);
+  }
+
+  // Angi must directly mention Rexi before he responds
+  if (fromAngi && !mentioned) {
+    console.log("Rexi ignored Angi because she didn't mention him.");
+    return res.sendStatus(200);
+  }
+
+  // Humans must mention Rexi to get his attention
   if (!fromAngi && !mentioned) {
     return res.sendStatus(200);
   }
@@ -540,7 +467,6 @@ app.post("/webhook", async (req, res) => {
 
   const reply = chooseReply(message, fromAngi, channel);
 
-  // Respond to Magma
   res.sendStatus(200);
 
   try {
