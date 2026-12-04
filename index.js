@@ -71,7 +71,7 @@ app.post("/webhook", async (req, res) => {
   console.log("From Angi:", fromAngi);
   console.log("Rexi mentioned:", mentioned);
 
-  if (!fromAngi && !mentioned) {
+  if (!mentioned) {
     return res.sendStatus(200);
   }
 
