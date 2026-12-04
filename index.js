@@ -59,7 +59,7 @@ app.post("/webhook", async (req, res) => {
   }
 
   const message = body.text || "";
-  const fromAngi = String(body.user_id) === angiBotId;
+  const fromAngi = String(body.user_id).trim() === String(angiBotId).trim();
   const mentioned = message.includes(rexiBotId);
 
   console.log("Message:", message);
