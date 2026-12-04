@@ -52,6 +52,9 @@ function chooseReply(message, fromAngi) {
 app.post("/webhook", async (req, res) => {
   const body = req.body;
 
+  // Show incoming messages in Render logs
+  console.log("MAGMA RECEIVED:", body);
+
   if (body.kind !== "message" || body.test) {
     return res.sendStatus(200);
   }
@@ -59,6 +62,10 @@ app.post("/webhook", async (req, res) => {
   const message = body.text || "";
   const fromAngi = String(body.user_id) === angiBotId;
   const mentioned = message.includes(rexiBotId);
+
+  console.log("Message:", message);
+  console.log("From Angi:", fromAngi);
+  console.log("Rexi mentioned:", mentioned);
 
   if (!fromAngi && !mentioned) {
     return res.sendStatus(200);
@@ -76,9 +83,13 @@ app.post("/webhook", async (req, res) => {
         text: reply
       }
     );
+
     console.log("Rexi replied:", reply);
   } catch (error) {
-    console.error("Rexi reply failed:", error.response?.data || error.message);
+    console.error(
+      "Rexi reply failed:",
+      error.response?.data || error.message
+    );
   }
 });
 
