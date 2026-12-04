@@ -52,7 +52,6 @@ function chooseReply(message, fromAngi) {
 app.post("/webhook", async (req, res) => {
   const body = req.body;
 
-  // Show incoming messages in Render logs
   console.log("MAGMA RECEIVED:", body);
 
   if (body.kind !== "message" || body.test) {
