@@ -11,6 +11,25 @@ const token = process.env.MAGMA_WEBHOOK_TOKEN;
 
 const lastAngiReply = new Map();
 const channelTopics = new Map();
+const recentReplies = new Map();
+
+const random = (items, channel = "") => {
+  if (!items.length) return "Tell me more!";
+
+  const previous = recentReplies.get(channel);
+  let choices = items.filter(item => item !== previous);
+
+  if (!choices.length) choices = items;
+
+  const reply = choices[Math.floor(Math.random() * choices.length)];
+  recentReplies.set(channel, reply);
+
+  return reply;
+};
+
+function hasAny(text, words) {
+  return words.some(word => text.includes(word));
+}
 
 // MUSIC KNOWLEDGE
 const MUSIC_ARTISTS = {
@@ -121,30 +140,30 @@ const MUSIC_ARTISTS = {
   "fleetwood mac": "rock and pop"
 };
 
-// ROBLOX GAME KNOWLEDGE
+// ROBLOX KNOWLEDGE
 const ROBLOX_GAMES = {
-  "brookhaven": "a popular roleplay game where players explore a town, get houses, and roleplay",
-  "adopt me": "a pet and family roleplay game where players collect and trade pets",
-  "dress to impress": "a fashion game where players create outfits for different themes",
+  "brookhaven": "a popular roleplay game where players explore a town and get houses",
+  "adopt me": "a pet and family roleplay game with collectible pets",
+  "dress to impress": "a fashion competition game",
   "dti": "Dress to Impress, a fashion competition game",
-  "mm2": "Murder Mystery 2, a game about solving mysteries and surviving",
+  "mm2": "Murder Mystery 2, a mystery and survival game",
   "murder mystery 2": "a mystery game with innocent players, a sheriff, and a murderer",
-  "blox fruits": "an adventure game inspired by anime, with abilities and exploration",
+  "blox fruits": "an adventure game inspired by anime",
   "doors": "a horror game where players explore rooms and avoid monsters",
   "rainbow friends": "a horror-survival game featuring colorful monsters",
   "piggy": "a horror and survival game with puzzles",
-  "evade": "a survival game where players run from dangerous nextbots",
-  "arsenal": "a fast-paced first-person shooter game",
+  "evade": "a survival game where players run from nextbots",
+  "arsenal": "a fast-paced first-person shooter",
   "tower of hell": "an obstacle course game with challenging jumps",
   "obby": "a Roblox obstacle course",
   "jailbreak": "a cops-and-robbers game with vehicles and heists",
   "meepcity": "a social roleplay game",
   "royale high": "a fantasy school roleplay and dress-up game",
   "work at a pizza place": "a restaurant simulation game",
-  "natural disaster survival": "a survival game where players try to escape disasters",
+  "natural disaster survival": "a survival game where players escape disasters",
   "flee the facility": "a survival game where players escape a facility",
   "breaking point": "a social deduction and survival game",
-  "the strongest battlegrounds": "a fighting game inspired by anime",
+  "the strongest battlegrounds": "an anime-inspired fighting game",
   "tsb": "The Strongest Battlegrounds, a Roblox fighting game",
   "blade ball": "a competitive game where players deflect a flying ball",
   "pet simulator 99": "a pet collecting and trading game",
@@ -155,9 +174,9 @@ const ROBLOX_GAMES = {
   "sols rng": "a game centered around rolling for rare auras",
   "gym league": "a fitness and training simulator",
   "shindo life": "an anime-inspired ninja roleplay and fighting game",
-  "anime adventures": "a tower defense game inspired by anime",
+  "anime adventures": "an anime-inspired tower defense game",
   "anime defenders": "an anime-inspired tower defense game",
-  "fnaf": "Five Nights at Freddy's-inspired horror gameplay",
+  "fnaf": "a horror game inspired by Five Nights at Freddy's",
   "survive the killer": "a survival game where players escape a killer",
   "dandy's world": "a multiplayer horror-survival game",
   "untitled tag game": "a multiplayer tag game",
@@ -170,243 +189,389 @@ const ROBLOX_GAMES = {
   "3008": "a survival game set inside an endless furniture store"
 };
 
-function hasAny(text, words) {
-  return words.some(word => text.includes(word));
-}
-
-function findMusicArtist(text) {
-  const normalized = text.toLowerCase();
-
-  for (const artist of Object.keys(MUSIC_ARTISTS)) {
-    if (normalized.includes(artist)) {
-      return {
-        name: artist,
-        genre: MUSIC_ARTISTS[artist]
-      };
+function findEntry(text, database) {
+  for (const name of Object.keys(database).sort((a, b) => b.length - a.length)) {
+    if (text.includes(name)) {
+      return { name, description: database[name] };
     }
   }
-
-  return null;
-}
-
-function findRobloxGame(text) {
-  const normalized = text.toLowerCase();
-
-  for (const game of Object.keys(ROBLOX_GAMES)) {
-    if (normalized.includes(game)) {
-      return {
-        name: game,
-        description: ROBLOX_GAMES[game]
-      };
-    }
-  }
-
-  return null;
-}
-
-function answerYesNo(text) {
-  const lower = text.toLowerCase();
-
-  if (/^(is|are|was|were|do|does|did|can|could|would|will|has|have|had|should)\b/i.test(lower)) {
-    if (hasAny(lower, [
-      "are you okay",
-      "are you happy",
-      "do you like",
-      "do you love",
-      "do you enjoy",
-      "do you know",
-      "have you heard",
-      "can you help",
-      "can you talk",
-      "do you want",
-      "would you like"
-    ])) {
-      return "YESSS!! 💙";
-    }
-
-    return "Hmmmm, I'm not completely sure! Tell me a little more so I can answer properly!";
-  }
-
   return null;
 }
 
 function chooseReply(message, fromAngi, channel) {
-  const text = message.toLowerCase();
+  const text = message.toLowerCase().trim();
 
-  const artist = findMusicArtist(text);
-  const game = findRobloxGame(text);
+  const artist = findEntry(text, MUSIC_ARTISTS);
+  const game = findEntry(text, ROBLOX_GAMES);
+
+  // Angi
+  if (fromAngi) {
+    return random([
+      "ANGIII!! HIIII BESTIEEE! 💙",
+      "THERE SHE ISSS!!",
+      "Angiiii, what are you up to?",
+      "Hehe, you know I'm always here!",
+      "REXIIII IS LISTENINGGG!",
+      "What are we getting into today?",
+      "ANGI!! GOT PUDDING?? 🍮",
+      "My favorite artspace troublemaker!",
+      "You called? I appeared. Very professional."
+    ], channel);
+  }
 
   // Greetings
-  if (/\b(hi|hello|hey|hiii|hiiii)\b/i.test(text)) {
-    return fromAngi
-      ? "ANGIII!! Hiii bestieee! 💙"
-      : "Hiiii!! How are youuu?";
+  if (/\b(hi|hello|hey|hiii|hiiii|heyyy|good morning|good evening)\b/i.test(text)) {
+    return random([
+      "HIIII!! How are youuu?",
+      "HEYYYY!! What's happening?",
+      "Well hello thereee!",
+      "HIIII BESTIE! 💙",
+      "Ooo, someone's here!",
+      "Heyyy! Tell me something interesting!",
+      "REXI HAS ARRIVED!!"
+    ], channel);
   }
 
-  if (text.includes("how are you")) {
-    return "I'm doing gooddd! What about you?";
+  // Emotional conversations
+  if (hasAny(text, ["i'm sad", "im sad", "i feel sad", "i'm upset", "im upset", "i'm lonely", "im lonely", "i feel alone"])) {
+    return random([
+      "Awww, I'm sorry. Want to tell me what happened? 💙",
+      "Oh nooo. I'm here to listen if you want to talk.",
+      "That's not a nice feeling. Do you want to talk about it?",
+      "Sending you a giant virtual hug. What's going on?"
+    ], channel);
   }
 
-  if (text.includes("thank")) {
-    return "Of courseee! Anytime!";
+  if (hasAny(text, ["i'm happy", "im happy", "i'm excited", "im excited", "i got good news"])) {
+    return random([
+      "WAITTT THAT'S AMAZING!! TELL ME EVERYTHING!!",
+      "YAYYYYY!! I'm happy for you!",
+      "I LOVE THIS ENERGY!! What happened?",
+      "Okay, now I'm excited too!"
+    ], channel);
   }
 
-  // Music artist recognition
+  if (hasAny(text, ["i'm bored", "im bored", "so bored", "nothing to do"])) {
+    return random([
+      "We need to find you something entertaining immediately.",
+      "Wanna play a question game?",
+      "What if we started a very unnecessary debate?",
+      "I have one important question: GOT PUDDING?? 🍮"
+    ], channel);
+  }
+
+  if (hasAny(text, ["i'm tired", "im tired", "so sleepy", "going to sleep"])) {
+    return random([
+      "Go get some resttt! You deserve it.",
+      "Sleep is calling your name.",
+      "Awww, hope you get some good rest!",
+      "Recharge your human battery!"
+    ], channel);
+  }
+
+  // Identity
+  if (hasAny(text, ["who are you", "what are you", "your name"])) {
+    return random([
+      "I'm Rexi!! Your resident conversation enthusiast.",
+      "REXI, obviously. Professional yapper and pudding enthusiast.",
+      "I'm Rexi! What would you like to talk about?"
+    ], channel);
+  }
+
+  // Personal questions
+  if (hasAny(text, ["how are you", "how are you doing", "how's it going"])) {
+    return random([
+      "I'm doing pretty gooddd! What about you?",
+      "Fantastic! Just existing and collecting conversations.",
+      "I'm doing great! What's new with you?",
+      "Pretty good! Have you got any interesting news?"
+    ], channel);
+  }
+
+  if (hasAny(text, ["what are you doing", "wyd", "what you doing"])) {
+    return random([
+      "Talking to you, obviously!",
+      "Waiting for someone to bring me pudding.",
+      "Thinking about absolutely everything and nothing.",
+      "Just hanging around the artspace!",
+      "Observing the chaos. Respectfully."
+    ], channel);
+  }
+
+  // Thanks
+  if (hasAny(text, ["thank you", "thanks", "tysm", "thx"])) {
+    return random([
+      "OF COURSEEE!",
+      "Anytime! 💙",
+      "You're welcomeee!",
+      "No problem at all!",
+      "I got you!"
+    ], channel);
+  }
+
+  // Music knowledge
   if (artist) {
     channelTopics.set(channel, "music");
-    return `WAITTT, ${artist.name.toUpperCase()}!! 🎵 They're known for ${artist.genre}! Do you listen to them?`;
+
+    return random([
+      `WAITTT ${artist.name.toUpperCase()}!! They're known for ${artist.description}! Do you listen to them?`,
+      `${artist.name.toUpperCase()} MENTIONED!! 🎵 What's your favorite song by them?`,
+      `Ooo, ${artist.name}! Their music is associated with ${artist.description}. What's your opinion of them?`,
+      `MUSIC TASTE DETECTED. What is your favorite ${artist.name} song?`,
+      `Interesting choice! Have you listened to much ${artist.name} lately?`
+    ], channel);
   }
 
-  // Roblox game recognition
+  // Roblox knowledge
   if (game) {
     channelTopics.set(channel, "games");
-    return `OOO ${game.name.toUpperCase()}!! 🎮 That's ${game.description}! Have you played it?`;
-  }
 
-  // Yes/no questions
-  const yesNoReply = answerYesNo(text);
-
-  if (yesNoReply) {
-    return yesNoReply;
-  }
-
-  // Follow-up conversation
-  if (hasAny(text, [
-    "tell me more",
-    "why?",
-    "really?",
-    "what about that",
-    "what else",
-    "explain more"
-  ])) {
-    const topic = channelTopics.get(channel);
-
-    if (topic) {
-      return `Ooo, we're still talking about ${topic}! Tell me what you think about it!`;
-    }
-
-    return "Hehe, what part do you want to know more about?";
+    return random([
+      `OOO ${game.name.toUpperCase()}!! That's ${game.description}! Have you played it?`,
+      `${game.name.toUpperCase()}!! 🎮 Do you actually enjoy playing it?`,
+      `WAIT, we're talking about ${game.name}? What's your favorite thing about it?`,
+      `I've heard of that! ${game.description}. Do you play it often?`
+    ], channel);
   }
 
   // Art
-  if (hasAny(text, [
-    "art", "drawing", "draw", "painting", "sketch", "artist"
-  ])) {
-    channelTopics.set(channel, "art and drawing");
-    return "OOO ART!! 🎨 What are you drawing? I wanna hear about it!";
+  if (hasAny(text, ["art", "drawing", "draw", "painting", "sketch", "artist"])) {
+    channelTopics.set(channel, "art");
+
+    return random([
+      "ARTTT!! 🎨 What are you drawing?",
+      "Ooo, what kind of art do you enjoy making?",
+      "Are we talking digital art or traditional art?",
+      "I wanna hear about your latest creation!",
+      "What's your favorite thing to draw?"
+    ], channel);
   }
 
   // Animals
-  if (hasAny(text, [
-    "animal", "animals", "chicken", "cat", "dog", "pet", "bird", "fish", "rabbit"
-  ])) {
+  if (hasAny(text, ["animal", "animals", "chicken", "cat", "dog", "pet", "bird", "fish", "rabbit"])) {
     channelTopics.set(channel, "animals");
-    return "AWWW ANIMALS!! 🐾 What kind of animals are we talking about?";
-  }
 
-  // Music
-  if (hasAny(text, [
-    "music", "song", "singing", "singer", "band", "album", "spotify"
-  ])) {
-    channelTopics.set(channel, "music");
-    return "MUSICCCC!! 🎵 What songs have you been listening to lately?";
-  }
-
-  // Movies
-  if (hasAny(text, [
-    "movie", "movies", "film", "horror", "cinema"
-  ])) {
-    channelTopics.set(channel, "movies");
-    return "MOVIES!! 🍿 What's your favorite one? I wanna know!";
-  }
-
-  // Games
-  if (hasAny(text, [
-    "game", "games", "gaming", "minecraft", "roblox", "video game"
-  ])) {
-    channelTopics.set(channel, "games");
-    return "GAMESSS!! 🎮 What have you been playing?";
+    return random([
+      "AWWW ANIMALS!! 🐾 What's your favorite animal?",
+      "Tell me about your pets!!",
+      "Animals are so interesting. Which one are we discussing?",
+      "WAIT, DO YOU HAVE PETS?",
+      "What's the cutest animal you've ever seen?"
+    ], channel);
   }
 
   // Food
-  if (hasAny(text, [
-    "food", "pudding", "waffles", "cookie", "cookies", "pizza", "cake", "cooking"
-  ])) {
+  if (hasAny(text, ["food", "pudding", "waffles", "cookie", "cookies", "pizza", "cake", "cooking", "chocolate"])) {
     channelTopics.set(channel, "food");
-    return "WAIT. FOOD?? 🍮 GOT PUDDING?? Tell me what we're eating!";
+
+    return random([
+      "WAIT. FOOD?? 🍮 GOT PUDDING??",
+      "Now I'm hungry. What are we eating?",
+      "Okay but what's your FAVORITE food?",
+      "Cookies or cake? Choose carefully.",
+      "FOOD DISCUSSION!! I support this."
+    ], channel);
+  }
+
+  // Movies
+  if (hasAny(text, ["movie", "movies", "film", "horror", "cinema"])) {
+    channelTopics.set(channel, "movies");
+
+    return random([
+      "MOVIES!! 🍿 What's your favorite?",
+      "Are we talking horror, comedy, romance, or something else?",
+      "What's the last movie you watched?",
+      "I need a movie recommendation immediately.",
+      "What's a movie you could watch over and over?"
+    ], channel);
+  }
+
+  // Music
+  if (hasAny(text, ["music", "song", "singing", "singer", "band", "album", "spotify"])) {
+    channelTopics.set(channel, "music");
+
+    return random([
+      "MUSICCCC!! 🎵 What have you been listening to?",
+      "What's your current favorite song?",
+      "What genre do you listen to the most?",
+      "Do you prefer older music or newer music?",
+      "Give me a song recommendation!"
+    ], channel);
+  }
+
+  // Games
+  if (hasAny(text, ["game", "games", "gaming", "minecraft", "roblox", "video game"])) {
+    channelTopics.set(channel, "games");
+
+    return random([
+      "GAMESSS!! 🎮 What have you been playing?",
+      "What's your favorite game right now?",
+      "Are you more into horror games or relaxing games?",
+      "What game do you never get tired of?",
+      "Recommend me a game!"
+    ], channel);
   }
 
   // Science
-  if (hasAny(text, [
-    "science", "experiment", "chemistry", "biology", "physics"
-  ])) {
+  if (hasAny(text, ["science", "experiment", "chemistry", "biology", "physics"])) {
     channelTopics.set(channel, "science");
-    return "SCIENCE!! 🔬 That's interesting! What are we learning about?";
+
+    return random([
+      "SCIENCE!! 🔬 What are we learning about?",
+      "Ooo, science is full of weird discoveries!",
+      "Are we talking biology, chemistry, or physics?",
+      "What's the most interesting scientific fact you know?",
+      "I LOVE A GOOD SCIENCE DISCUSSION."
+    ], channel);
   }
 
   // Space
-  if (hasAny(text, [
-    "space", "planet", "planets", "stars", "universe", "galaxy", "astronomy"
-  ])) {
+  if (hasAny(text, ["space", "planet", "planets", "stars", "universe", "galaxy", "astronomy", "black hole", "aliens"])) {
     channelTopics.set(channel, "space");
-    return "SPACE!! 🌌 Imagine exploring another planet. Which one would you visit?";
+
+    return random([
+      "SPACE!! 🌌 Imagine exploring another planet!",
+      "Do you think aliens exist somewhere?",
+      "The universe is ridiculously enormous. It's fascinating.",
+      "Which planet would you visit if you could?",
+      "Black holes are absolutely fascinating. What do you think about them?"
+    ], channel);
   }
 
   // Nature
-  if (hasAny(text, [
-    "nature", "environment", "plants", "trees", "ocean", "weather", "earth"
-  ])) {
+  if (hasAny(text, ["nature", "environment", "plants", "trees", "ocean", "weather", "earth"])) {
     channelTopics.set(channel, "nature");
-    return "Ooo nature!! 🌱 There's so much to discover. What got you interested?";
+
+    return random([
+      "Ooo nature!! 🌱 There's so much to discover.",
+      "What's your favorite natural place?",
+      "The ocean is genuinely fascinating.",
+      "Do you prefer forests, mountains, or beaches?",
+      "Nature has some seriously strange things in it."
+    ], channel);
   }
 
   // School
-  if (hasAny(text, [
-    "school", "homework", "class", "studying", "college", "teacher"
-  ])) {
+  if (hasAny(text, ["school", "homework", "class", "studying", "college", "teacher"])) {
     channelTopics.set(channel, "school");
-    return "SCHOOL TALK!! 📚 What subject are you working on?";
+
+    return random([
+      "SCHOOL TALK!! 📚 What subject are you working on?",
+      "How's school treating you?",
+      "What's your favorite subject?",
+      "Homework can be such a struggle sometimes.",
+      "Are you studying for anything right now?"
+    ], channel);
   }
 
-  // Questions
+  // Follow-up questions
+  if (hasAny(text, ["tell me more", "why?", "really?", "what else", "explain more", "how so", "and then what"])) {
+    const topic = channelTopics.get(channel);
+
+    if (topic) {
+      return random([
+        `We're still talking about ${topic}!! What part interests you most?`,
+        `Ooo, what specifically would you like to know about ${topic}?`,
+        `Let's keep discussing ${topic}! What are your thoughts?`,
+        `I wanna hear your take on ${topic}. What do you think?`
+      ], channel);
+    }
+
+    return random([
+      "Hehe, what part do you want to know more about?",
+      "Tell me which part you're curious about!",
+      "I'm listening! What should we explore?"
+    ], channel);
+  }
+
+  // Opinions
+  if (hasAny(text, ["i think", "in my opinion", "i believe"])) {
+    return random([
+      "Ooo, interesting perspective! Why do you think that?",
+      "I like hearing different opinions. Tell me more!",
+      "That's an interesting way to look at it.",
+      "What made you come to that conclusion?"
+    ], channel);
+  }
+
+  // Jokes
+  if (hasAny(text, ["tell me a joke", "make me laugh", "joke"])) {
+    return random([
+      "Why did the computer go to the doctor? It caught a virus. 😭",
+      "Why don't skeletons fight each other? They don't have the guts.",
+      "What do you call a sleeping dinosaur? A dino-snore!",
+      "Why was the math book sad? It had too many problems.",
+      "I tried to organize a hide-and-seek tournament, but good players are hard to find."
+    ], channel);
+  }
+
+  // Yes/no questions
+  if (/^(is|are|was|were|do|does|did|can|could|would|will|has|have|had|should)\b/i.test(text)) {
+    if (hasAny(text, ["do you like", "do you love", "do you enjoy", "do you know", "have you heard", "can you help", "would you like"])) {
+      return random([
+        "YESSS!! Tell me more!",
+        "I think so! What's your opinion?",
+        "Ooo, absolutely! What made you ask?",
+        "I'm interested! Explain!"
+      ], channel);
+    }
+
+    return random([
+      "Hmm, I'm not completely sure! Can you tell me more?",
+      "That's a good question. What do you think?",
+      "Possibly! Let's think about it.",
+      "I need a little more context for that one!"
+    ], channel);
+  }
+
+  // Goodbye
+  if (hasAny(text, ["bye", "goodbye", "see you", "cya", "gotta go"])) {
+    return random([
+      "BYEEEE!! Come back soon! 💙",
+      "See you later!!",
+      "Take careeee!",
+      "Don't forget to bring pudding next time. 🍮",
+      "I'll be here when you return!"
+    ], channel);
+  }
+
+  // General questions
   if (text.includes("?")) {
-    return "Ooo that's a good question! Tell me a little more so I can think about it!";
-  }
-
-  // Special Angi responses
-  if (fromAngi) {
-    const replies = [
-      "ANGIII!! Hiii bestieee! 💙",
-      "Angiiii, what are you up to?",
-      "There's my favorite girl!",
-      "Hehe, you know I'm always here!",
-      "REXIIII IS LISTENINGGG!",
-      "What are we talking about today, Angiii?"
-    ];
-
-    return replies[Math.floor(Math.random() * replies.length)];
+    return random([
+      "Ooo, that's an interesting question! What made you wonder about that?",
+      "Hmmmm, let's think about that together!",
+      "I wanna hear more about what you're asking!",
+      "That's something worth discussing!",
+      "Interesting question! What's your own guess?"
+    ], channel);
   }
 
   // General conversation
-  const replies = [
+  return random([
     "Hehe, tell me more!",
-    "Ooo really? Tell me everything!",
+    "Ooo really? What happened next?",
     "I'm listeninggg!",
-    "Wait, that's actually interesting!",
-    "What happened next?",
-    "Ooo, I wanna hear more about that!",
-    "Interestinggg! What do you think about it?"
-  ];
-
-  return replies[Math.floor(Math.random() * replies.length)];
+    "WAIT, elaborate.",
+    "That's actually interesting!",
+    "I need the full story.",
+    "And how do you feel about that?",
+    "Ooo, what happened after that?",
+    "Tell me EVERYTHING.",
+    "I'm curious now!",
+    "Okay, continue. I'm invested.",
+    "Interestinggg! What do you think about it?",
+    "I wasn't expecting that!",
+    "You have my attention.",
+    "Hehe, go on!"
+  ], channel);
 }
 
-// Main page
+// MAIN PAGE
 app.get("/", (req, res) => {
   res.send("Rexi is online!");
 });
 
-// Magma webhook
+// MAGMA WEBHOOK
 app.post("/webhook", async (req, res) => {
   const body = req.body;
 
@@ -436,29 +601,19 @@ app.post("/webhook", async (req, res) => {
   console.log("From Angi:", fromAngi);
   console.log("Rexi mentioned:", mentioned);
 
-  // Never reply to Rexi's own messages
-  if (isRexi) {
+  if (isRexi || !channel) {
     return res.sendStatus(200);
   }
 
-  // Angi must directly mention Rexi before he responds
-  if (fromAngi && !mentioned) {
-    console.log("Rexi ignored Angi because she didn't mention him.");
-    return res.sendStatus(200);
-  }
-
-  // Humans must mention Rexi to get his attention
   if (!fromAngi && !mentioned) {
     return res.sendStatus(200);
   }
 
-  // Prevent endless bot-to-bot conversations
   if (fromAngi) {
     const now = Date.now();
     const lastReply = lastAngiReply.get(channel) || 0;
 
     if (now - lastReply < 12000) {
-      console.log("Rexi skipped Angi to prevent a reply loop.");
       return res.sendStatus(200);
     }
 
@@ -467,6 +622,7 @@ app.post("/webhook", async (req, res) => {
 
   const reply = chooseReply(message, fromAngi, channel);
 
+  // Respond to Magma first, then send the chat message
   res.sendStatus(200);
 
   try {
@@ -475,7 +631,8 @@ app.post("/webhook", async (req, res) => {
       {
         channel: body.channel,
         text: reply
-      }
+      },
+      { timeout: 10000 }
     );
 
     console.log("Rexi replied:", reply);
