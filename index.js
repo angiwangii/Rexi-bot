@@ -1,4 +1,3 @@
-```javascript
 const express = require("express");
 const axios = require("axios");
 
@@ -6,31 +5,35 @@ const app = express();
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const BOT_ID = process.env.REX_BOT_ID || process.env.REXI_BOT_ID;
+const BOT_ID = process.env.REXI_BOT_ID || process.env.REX_BOT_ID;
 const TOKEN = process.env.MAGMA_WEBHOOK_TOKEN;
 
 const CHAT_URL = `https://magma.com/api/hooks/chat/${TOKEN}`;
 
-// Each user gets their own game.
 const games = new Map();
-
-// Prevent duplicate message processing.
 const processedMessages = new Set();
 
 // ------------------------------
-// HELPERS
+// CLEAN MESSAGES
 // ------------------------------
 
 function clean(message) {
   return String(message || "")
     .toLowerCase()
-    .replace(/[^\w\s+\-*/().=×÷]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 // ------------------------------
-// MATH
+// FEATURE 1: GREETINGS
+// ------------------------------
+
+function isGreeting(message) {
+  return /^(hi+|hey+|hello+|heya+|hiya+|hii+|hiii+|heyyy*|yo+|sup|wassup|what's up|whats up|howdy|gm|gn|good morning|good afternoon|good evening|greetings|heyo|hola|hai+|hewwo|hallo|ello)(\b|[!.?]+)$/i.test(message);
+}
+
+// ------------------------------
+// FEATURE 2: MATH
 // ------------------------------
 
 function calculateMath(message) {
@@ -44,14 +47,13 @@ function calculateMath(message) {
     .replace(/=/g, "")
     .trim();
 
-  // Only allow basic mathematical expressions.
+  // Only allow basic math characters.
   if (!/^[\d+\-*/().\s]+$/.test(expression)) {
     return null;
   }
 
-  if (!/\d/.test(expression) || !/[+\-*/]/.test(expression)) {
-    return null;
-  }
+  if (!/\d/.test(expression)) return null;
+  if (!/[+\-*/]/.test(expression)) return null;
 
   try {
     const answer = Function(
@@ -67,37 +69,40 @@ function calculateMath(message) {
 }
 
 // ------------------------------
-// GUESSING GAME
+// FEATURE 3: GUESSING GAME
 // REX GUESSES YOUR NUMBER
 // ------------------------------
 
 function startGame(key) {
-  const game = {
+  games.set(key, {
     min: 1,
     max: 10,
     guess: 5
-  };
-
-  games.set(key, game);
+  });
 
   return `Think of a number between 1 and 10!
 
 Is your number 5?
 
-Say HIGHER, LOWER, or CORRECT!`;
+Tell me HIGHER, LOWER, or CORRECT!`;
 }
 
 function playGame(key, message) {
   const game = games.get(key);
+
   if (!game) return null;
 
   const text = clean(message);
 
-  if (text === "higher" || text === "too high") {
+  if (text === "higher" || text === "too low") {
     game.min = game.guess + 1;
-  } else if (text === "lower" || text === "too low") {
+  }
+
+  else if (text === "lower" || text === "too high") {
     game.max = game.guess - 1;
-  } else if (
+  }
+
+  else if (
     text === "correct" ||
     text === "yes" ||
     text === "right"
@@ -105,14 +110,24 @@ function playGame(key, message) {
     games.delete(key);
 
     return `I GOT IT! Your number was ${game.guess}! 🎉`;
-  } else {
+  }
+
+  else if (
+    text === "stop game" ||
+    text === "quit game" ||
+    text === "end game"
+  ) {
+    games.delete(key);
+    return "Game ended!";
+  }
+
+  else {
     return null;
   }
 
   if (game.min > game.max) {
     games.delete(key);
-
-    return "Hmm, those answers don't match! Start a new game.";
+    return "Your answers don't match! Start a new game.";
   }
 
   game.guess = Math.floor(
@@ -121,7 +136,7 @@ function playGame(key, message) {
 
   return `Is your number ${game.guess}?
 
-Say HIGHER, LOWER, or CORRECT!`;
+Tell me HIGHER, LOWER, or CORRECT!`;
 }
 
 // ------------------------------
@@ -130,7 +145,7 @@ Say HIGHER, LOWER, or CORRECT!`;
 
 async function sendMessage(channel, message) {
   if (!TOKEN) {
-    console.error("Missing MAGMA_WEBHOOK_TOKEN.");
+    console.error("Missing MAGMA_WEBHOOK_TOKEN!");
     return;
   }
 
@@ -169,10 +184,10 @@ app.post("/webhook", async (req, res) => {
 
     if (!message.trim() || !channel) return;
 
-    // Ignore Rex's own messages.
+    // Ignore Rex.
     if (BOT_ID && senderId === BOT_ID) return;
 
-    // Prevent duplicate messages.
+    // Prevent duplicate webhook events.
     const messageId = body.id || body.message_id;
 
     if (messageId) {
@@ -185,21 +200,24 @@ app.post("/webhook", async (req, res) => {
       }, 60000);
     }
 
-    const key = `${channel}:${senderId}`;
-
-    // Check whether Rex was mentioned.
+    // Rex must be mentioned.
     const mentioned = /\brex(?:i)?\b/i.test(message);
 
-    // Remove Rex's name.
+    if (!mentioned) return;
+
     const userMessage = message
       .replace(/\brex(?:i)?\b/gi, "")
       .trim();
 
     const text = clean(userMessage);
 
+    const key = `${channel}:${senderId}`;
+
+    let reply = null;
+
     // Continue an active guessing game.
     if (games.has(key)) {
-      const reply = playGame(key, text);
+      reply = playGame(key, text);
 
       if (reply) {
         await sendMessage(channel, reply);
@@ -208,47 +226,31 @@ app.post("/webhook", async (req, res) => {
       return;
     }
 
-    // Only respond when mentioned.
-    if (!mentioned) return;
-
-    let reply = null;
-
-    // ------------------------------
     // FEATURE 1: GREETINGS
-    // ------------------------------
-
-    if (
-      /^(hi+|hey+|hello+|heya+|hiya+|hii+|hiii+|yo+|sup|wassup|howdy|good morning|good afternoon|good evening|gm|gn|greetings|heyo|hola|hai+|hewwo|hallo|ello|what's up|whats up)(\s|!|\?|\.|$)/i.test(text)
-    ) {
+    if (isGreeting(text)) {
       reply = "HIIII! What's up? 🎀";
     }
 
-    // ------------------------------
     // FEATURE 2: MATH
-    // ------------------------------
-
-    if (!reply) {
+    else {
       reply = calculateMath(text);
     }
 
-    // ------------------------------
     // FEATURE 3: GUESSING GAME
-    // ------------------------------
-
     if (
       !reply &&
       (
         text.includes("guess a number") ||
         text.includes("guess my number") ||
+        text.includes("guess the number") ||
         text.includes("number game") ||
-        text.includes("guessing game") ||
-        text.includes("guess the number")
+        text.includes("guessing game")
       )
     ) {
       reply = startGame(key);
     }
 
-    // No unnecessary replies.
+    // Ignore everything else.
     if (!reply) return;
 
     console.log("Incoming:", message);
@@ -272,4 +274,3 @@ app.post("/webhook", async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Rex is running on port ${PORT}`);
 });
-```
