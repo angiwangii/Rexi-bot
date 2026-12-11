@@ -1,568 +1,339 @@
-
 const express = require("express");
-const axios = require("axios");
+const crypto = require("crypto");
 
 const app = express();
-app.use(express.json());
-
-const rexiBotId = process.env.REXI_BOT_ID;
-const angiBotId = process.env.ANGI_BOT_ID;
-const token = process.env.MAGMA_WEBHOOK_TOKEN;
-
-const lastAngiReply = new Map();
-const channelTopics = new Map();
-
-// MUSIC KNOWLEDGE
-const MUSIC_ARTISTS = {
-  "taylor swift": "pop and country-pop",
-  "ariana grande": "pop and R&B",
-  "billie eilish": "alternative pop",
-  "olivia rodrigo": "pop and pop-rock",
-  "sabrina carpenter": "pop",
-  "dua lipa": "pop and dance-pop",
-  "lady gaga": "pop and dance music",
-  "rihanna": "pop and R&B",
-  "beyonce": "pop and R&B",
-  "beyoncé": "pop and R&B",
-  "the weeknd": "R&B and pop",
-  "bruno mars": "pop, funk, and R&B",
-  "justin bieber": "pop and R&B",
-  "selena gomez": "pop",
-  "madison beer": "pop and R&B",
-  "doja cat": "pop and rap",
-  "nicki minaj": "rap and hip-hop",
-  "cardi b": "rap and hip-hop",
-  "kendrick lamar": "hip-hop",
-  "drake": "hip-hop and R&B",
-  "travis scott": "hip-hop",
-  "tyler the creator": "hip-hop",
-  "tyler, the creator": "hip-hop",
-  "eminem": "hip-hop",
-  "juice wrld": "rap and emo rap",
-  "xxxtentacion": "rap and alternative hip-hop",
-  "lil nas x": "rap and pop",
-  "sza": "R&B",
-  "frank ocean": "alternative R&B",
-  "lana del rey": "alternative pop",
-  "mitski": "indie rock",
-  "laufey": "jazz-pop",
-  "beabadoobee": "indie rock and alternative",
-  "clairo": "indie pop",
-  "melanie martinez": "alternative pop",
-  "chappell roan": "pop",
-  "charli xcx": "electropop",
-  "gracie abrams": "pop",
-  "conan gray": "pop",
-  "halsey": "alternative pop",
-  "h.e.r.": "R&B",
-  "steve lacy": "alternative R&B",
-  "tyla": "afropop",
-  "tems": "Afrobeats and R&B",
-  "burna boy": "Afrobeats",
-  "wizkid": "Afrobeats",
-  "adele": "pop and soul",
-  "ed sheeran": "pop",
-  "harry styles": "pop and rock",
-  "shawn mendes": "pop",
-  "the beatles": "rock and pop",
-  "queen": "rock",
-  "radiohead": "alternative rock",
-  "nirvana": "grunge and rock",
-  "paramore": "pop-punk and alternative rock",
-  "fall out boy": "pop-punk and rock",
-  "my chemical romance": "emo and alternative rock",
-  "arctic monkeys": "indie rock",
-  "the neighbourhood": "alternative rock",
-  "chase atlantic": "alternative R&B and pop",
-  "deftones": "alternative metal",
-  "metallica": "heavy metal",
-  "slipknot": "heavy metal",
-  "linkin park": "alternative rock and nu metal",
-  "green day": "punk rock",
-  "foo fighters": "rock",
-  "coldplay": "alternative rock and pop",
-  "bts": "K-pop",
-  "blackpink": "K-pop",
-  "twice": "K-pop",
-  "stray kids": "K-pop",
-  "enhypen": "K-pop",
-  "txt": "K-pop",
-  "tomorrow x together": "K-pop",
-  "newjeans": "K-pop",
-  "new jeans": "K-pop",
-  "aespa": "K-pop",
-  "le sserafim": "K-pop",
-  "seventeen": "K-pop",
-  "exo": "K-pop",
-  "red velvet": "K-pop",
-  "itzy": "K-pop",
-  "ive": "K-pop",
-  "babymonster": "K-pop",
-  "katseye": "pop",
-  "olivia dean": "soul and pop",
-  "sza": "R&B",
-  "post malone": "rap and pop",
-  "lil uzi vert": "rap",
-  "21 savage": "hip-hop",
-  "future": "hip-hop",
-  "metro boomin": "hip-hop producer",
-  "playboi carti": "rap",
-  "yeat": "rap",
-  "ice spice": "rap",
-  "pinkpantheress": "pop and drum and bass",
-  "pitbull": "pop and dance music",
-  "katy perry": "pop",
-  "miley cyrus": "pop and rock",
-  "tate mcrae": "pop",
-  "jessie murph": "country-pop",
-  "luke combs": "country",
-  "morgan wallen": "country",
-  "dolly parton": "country",
-  "taylor dayne": "pop",
-  "avril lavigne": "pop-punk",
-  "the smiths": "alternative rock",
-  "the cure": "gothic rock and alternative",
-  "fleetwood mac": "rock and pop",
-  "bts": "K-pop"
-};
-
-// ROBLOX GAME KNOWLEDGE
-const ROBLOX_GAMES = {
-  "brookhaven": "a popular roleplay game where players explore a town, get houses, and roleplay",
-  "adopt me": "a pet and family roleplay game where players collect and trade pets",
-  "dress to impress": "a fashion game where players create outfits for different themes",
-  "dti": "Dress to Impress, a fashion competition game",
-  "mm2": "Murder Mystery 2, a game about solving mysteries and surviving",
-  "murder mystery 2": "a mystery game with innocent players, a sheriff, and a murderer",
-  "blox fruits": "an adventure game inspired by anime, with abilities and exploration",
-  "doors": "a horror game where players explore rooms and avoid monsters",
-  "rainbow friends": "a horror-survival game featuring colorful monsters",
-  "piggy": "a horror and survival game with puzzles",
-  "evade": "a survival game where players run from dangerous nextbots",
-  "arsenal": "a fast-paced first-person shooter game",
-  "tower of hell": "an obstacle course game with challenging jumps",
-  "obby": "a Roblox obstacle course",
-  "jailbreak": "a cops-and-robbers game with vehicles and heists",
-  "meepcity": "a social roleplay game",
-  "royale high": "a fantasy school roleplay and dress-up game",
-  "work at a pizza place": "a restaurant simulation game",
-  "natural disaster survival": "a survival game where players try to escape disasters",
-  "flee the facility": "a survival game where players escape a facility",
-  "breaking point": "a social deduction and survival game",
-  "the strongest battlegrounds": "a fighting game inspired by anime",
-  "tsb": "The Strongest Battlegrounds, a Roblox fighting game",
-  "blade ball": "a competitive game where players deflect a flying ball",
-  "pet simulator 99": "a pet collecting and trading game",
-  "fisch": "a fishing adventure game",
-  "pressure": "a horror game involving exploration and dangerous creatures",
-  "apeirophobia": "a horror game inspired by the Backrooms",
-  "regretevator": "a strange and funny elevator adventure game",
-  "sols rng": "a game centered around rolling for rare auras",
-  "gym league": "a fitness and training simulator",
-  "shindo life": "an anime-inspired ninja roleplay and fighting game",
-  "anime adventures": "a tower defense game inspired by anime",
-  "anime defenders": "an anime-inspired tower defense game",
-  "fnaf": "Five Nights at Freddy's-inspired horror gameplay",
-  "survive the killer": "a survival game where players escape a killer",
-  "dandy's world": "a multiplayer horror-survival game",
-  "piggy": "a horror and puzzle survival game",
-  "untitled tag game": "a multiplayer tag game",
-  "build a boat for treasure": "a building game where players make boats and travel through obstacles",
-  "pls donate": "a social donation game where players set up booths",
-  "mic up": "a social voice chat experience",
-  "rate my avatar": "a social game where players show and rate avatars",
-  "catalog avatar creator": "a game for creating and trying on Roblox outfits",
-  "scp 3008": "a survival game set inside an endless furniture store",
-  "3008": "a survival game set inside an endless furniture store"
-};
-
-function hasAny(text, words) {
-  return words.some(word => text.includes(word));
-}
-
-function findMusicArtist(text) {
-  const normalized = text.toLowerCase();
-
-  for (const artist of Object.keys(MUSIC_ARTISTS)) {
-    if (normalized.includes(artist)) {
-      return {
-        name: artist,
-        genre: MUSIC_ARTISTS[artist]
-      };
-    }
-  }
-
-  return null;
-}
-
-function findRobloxGame(text) {
-  const normalized = text.toLowerCase();
-
-  for (const game of Object.keys(ROBLOX_GAMES)) {
-    if (normalized.includes(game)) {
-      return {
-        name: game,
-        description: ROBLOX_GAMES[game]
-      };
-    }
-  }
-
-  return null;
-}
-
-function answerYesNo(text, artist, game) {
-  const lower = text.toLowerCase();
-
-  // Questions about recognizing artists
-  if (artist && hasAny(lower, [
-    "do you know",
-    "have you heard of",
-    "who is",
-    "is",
-    "do you listen to"
-  ])) {
-    return `YESSS!! I know ${artist.name}! They're known for ${artist.genre}! 🎵`;
-  }
-
-  // Questions about recognizing Roblox games
-  if (game && hasAny(lower, [
-    "do you know",
-    "have you played",
-    "is",
-    "what is",
-    "do you play"
-  ])) {
-    return `YESSS!! ${game.name} is ${game.description}! 🎮`;
-  }
-
-  // Basic yes/no question patterns
-  if (/^(is|are|was|were|do|does|did|can|could|would|will|has|have|had|should)\b/i.test(lower)) {
-    if (hasAny(lower, [
-      "are you okay",
-      "are you happy",
-      "do you like",
-      "do you love",
-      "do you enjoy",
-      "do you know",
-      "have you heard",
-      "can you help",
-      "can you talk",
-      "do you want",
-      "would you like"
-    ])) {
-      return "YESSS!! 💙";
-    }
-
-    return "Hmmmm, I'm not completely sure! Tell me a little more so I can answer properly!";
-  }
-
-  return null;
-}
-
-function chooseReply(message, fromAngi, channel) {
-  const text = message.toLowerCase();
-
-  const artist = findMusicArtist(text);
-  const game = findRobloxGame(text);
-
-  // Greetings
-  if (/\b(hi|hello|hey|hiii|hiiii)\b/i.test(text)) {
-    return fromAngi
-      ? "ANGIII!! Hiii bestieee! 💙"
-      : "Hiiii!! How are youuu?";
-  }
-
-  if (text.includes("how are you")) {
-    return "I'm doing gooddd! What about you?";
-  }
-
-  if (text.includes("thank")) {
-    return "Of courseee! Anytime!";
-  }
-
-  // Music artist recognition
-  if (artist) {
-    channelTopics.set(channel, "music");
-
-    return `WAITTT, ${artist.name.toUpperCase()}!! 🎵 They're known for ${artist.genre}! Do you listen to them?`;
-  }
-
-  // Roblox game recognition
-  if (game) {
-    channelTopics.set(channel, "games");
-
-    return `OOO ${game.name.toUpperCase()}!! 🎮 That's ${game.description}! Have you played it?`;
-  }
-
-  // Yes/no questions
-  const yesNoReply = answerYesNo(text, artist, game);
-
-  if (yesNoReply) {
-    return yesNoReply;
-  }
-
-  // Follow-up conversation
-  if (hasAny(text, [
-    "tell me more",
-    "why?",
-    "really?",
-    "what about that",
-    "what else",
-    "explain more"
-  ])) {
-    const topic = channelTopics.get(channel);
-
-    if (topic) {
-      return `Ooo, we're still talking about ${topic}! Tell me what you think about it!`;
-    }
-
-    return "Hehe, what part do you want to know more about?";
-  }
-
-  // Art and drawing
-  if (hasAny(text, [
-    "art",
-    "drawing",
-    "draw",
-    "painting",
-    "sketch",
-    "artist"
-  ])) {
-    channelTopics.set(channel, "art and drawing");
-    return "OOO ART!! 🎨 What are you drawing? I wanna hear about it!";
-  }
-
-  // Animals
-  if (hasAny(text, [
-    "animal",
-    "animals",
-    "chicken",
-    "cat",
-    "dog",
-    "pet",
-    "bird",
-    "fish",
-    "rabbit"
-  ])) {
-    channelTopics.set(channel, "animals");
-    return "AWWW ANIMALS!! 🐾 What kind of animals are we talking about?";
-  }
-
-  // Music
-  if (hasAny(text, [
-    "music",
-    "song",
-    "singing",
-    "singer",
-    "band",
-    "album",
-    "spotify"
-  ])) {
-    channelTopics.set(channel, "music");
-    return "MUSICCCC!! 🎵 What songs have you been listening to lately?";
-  }
-
-  // Movies
-  if (hasAny(text, [
-    "movie",
-    "movies",
-    "film",
-    "horror",
-    "cinema"
-  ])) {
-    channelTopics.set(channel, "movies");
-    return "MOVIES!! 🍿 What's your favorite one? I wanna know!";
-  }
-
-  // Games
-  if (hasAny(text, [
-    "game",
-    "games",
-    "gaming",
-    "minecraft",
-    "roblox",
-    "video game"
-  ])) {
-    channelTopics.set(channel, "games");
-    return "GAMESSS!! 🎮 What have you been playing?";
-  }
-
-  // Food
-  if (hasAny(text, [
-    "food",
-    "pudding",
-    "waffles",
-    "cookie",
-    "cookies",
-    "pizza",
-    "cake",
-    "cooking"
-  ])) {
-    channelTopics.set(channel, "food");
-    return "WAIT. FOOD?? 🍮 GOT PUDDING?? Tell me what we're eating!";
-  }
-
-  // Science
-  if (hasAny(text, [
-    "science",
-    "experiment",
-    "chemistry",
-    "biology",
-    "physics"
-  ])) {
-    channelTopics.set(channel, "science");
-    return "SCIENCE!! 🔬 That's interesting! What are we learning about?";
-  }
-
-  // Space
-  if (hasAny(text, [
-    "space",
-    "planet",
-    "planets",
-    "stars",
-    "universe",
-    "galaxy",
-    "astronomy"
-  ])) {
-    channelTopics.set(channel, "space");
-    return "SPACE!! 🌌 Imagine exploring another planet. Which one would you visit?";
-  }
-
-  // Nature
-  if (hasAny(text, [
-    "nature",
-    "environment",
-    "plants",
-    "trees",
-    "ocean",
-    "weather",
-    "earth"
-  ])) {
-    channelTopics.set(channel, "nature");
-    return "Ooo nature!! 🌱 There's so much to discover. What got you interested?";
-  }
-
-  // School
-  if (hasAny(text, [
-    "school",
-    "homework",
-    "class",
-    "studying",
-    "college",
-    "teacher"
-  ])) {
-    channelTopics.set(channel, "school");
-    return "SCHOOL TALK!! 📚 What subject are you working on?";
-  }
-
-  // Questions
-  if (text.includes("?")) {
-    return "Ooo that's a good question! Tell me a little more so I can think about it!";
-  }
-
-  // Special Angi responses
-  if (fromAngi) {
-    const replies = [
-      "ANGIII!! Hiii bestieee! 💙",
-      "Angiiii, what are you up to?",
-      "There's my favorite girl!",
-      "Hehe, you know I'm always here!",
-      "REXIIII IS LISTENINGGG!",
-      "What are we talking about today, Angiii?"
-    ];
-
-    return replies[Math.floor(Math.random() * replies.length)];
-  }
-
-  // General conversation
-  const replies = [
-    "Hehe, tell me more!",
-    "Ooo really? Tell me everything!",
-    "I'm listeninggg!",
-    "Wait, that's actually interesting!",
-    "What happened next?",
-    "Ooo, I wanna hear more about that!",
-    "Interestinggg! What do you think about it?"
-  ];
-
-  return replies[Math.floor(Math.random() * replies.length)];
-}
-
-// Main page
-app.get("/", (req, res) => {
-  res.send("Rexi is online!");
-});
-
-// Magma webhook
-app.post("/webhook", async (req, res) => {
-  const body = req.body;
-
-  console.log("MAGMA RECEIVED:", body);
-
-  if (body.kind !== "message" || body.test) {
-    return res.sendStatus(200);
-  }
-
-  const message = String(body.text || "");
-  const channel = String(body.channel || "");
-
-  const senderId = String(
-    body.user_id || body.user?.id || ""
-  ).trim();
-
-  const fromAngi =
-    Boolean(angiBotId) && senderId === angiBotId.trim();
-
-  const mentioned =
-    Boolean(rexiBotId) && message.includes(rexiBotId.trim());
-
-  console.log("Message:", message);
-  console.log("From Angi:", fromAngi);
-  console.log("Rexi mentioned:", mentioned);
-
-  // Reply automatically to Angi or when a human mentions Rexi
-  if (!fromAngi && !mentioned) {
-    return res.sendStatus(200);
-  }
-
-  // Prevent endless bot-to-bot conversations
-  if (fromAngi) {
-    const now = Date.now();
-    const lastReply = lastAngiReply.get(channel) || 0;
-
-    if (now - lastReply < 12000) {
-      console.log("Rexi skipped Angi to prevent a reply loop.");
-      return res.sendStatus(200);
-    }
-
-    lastAngiReply.set(channel, now);
-  }
-
-  const reply = chooseReply(message, fromAngi, channel);
-
-  // Respond to Magma
-  res.sendStatus(200);
-
-  try {
-    await axios.post(
-      `https://magma.com/api/hooks/chat/${token}`,
-      {
-        channel: body.channel,
-        text: reply
-      }
-    );
-
-    console.log("Rexi replied:", reply);
-  } catch (error) {
-    console.error(
-      "Rexi reply failed:",
-      error.response?.data || error.message
-    );
-  }
-});
-
 const PORT = process.env.PORT || 3000;
 
+// Magma settings
+const MAGMA_WEBHOOK = process.env.MAGMA_WEBHOOK;
+const SIGNING_SECRET = process.env.MAGMA_SIGNING_SECRET;
+
+// Del's information
+const BOT_ID = "3e724f8683e157b788979da9";
+const BOT_USERNAME = "@del-bot-2";
+
+// Normalize messages so different wording and punctuation can be recognized
+function normalize(text) {
+  return text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// MUSIC ARTISTS AND GENRES
+const MUSIC_ARTISTS = {
+  "taylor swift": "Pop and Country",
+  "billie eilish": "Alternative Pop",
+  "lana del rey": "Alternative Pop",
+  "deftones": "Alternative Metal",
+  "nirvana": "Grunge",
+  "slipknot": "Nu-Metal",
+  "metallica": "Heavy Metal",
+  "mitski": "Indie Rock",
+  "melanie martinez": "Alternative Pop",
+  "olivia rodrigo": "Pop Rock",
+  "radiohead": "Alternative Rock",
+  "the weeknd": "R&B and Pop",
+  "arctic monkeys": "Indie Rock",
+  "tv girl": "Indie Pop",
+  "mitski": "Indie Rock",
+  "tyler the creator": "Hip-Hop",
+  "kanye west": "Hip-Hop",
+  "kendrick lamar": "Hip-Hop",
+  "linkin park": "Nu-Metal and Alternative Rock",
+  "my chemical romance": "Emo and Alternative Rock",
+  "green day": "Punk Rock",
+  "limp bizkit": "Nu-Metal",
+  "soundgarden": "Grunge",
+  "black sabbath": "Heavy Metal",
+  "system of a down": "Alternative Metal"
+};
+
+// ROBLOX GAMES
+const ROBLOX_GAMES = {
+  "brookhaven": "Brookhaven is a Roblox roleplay game where players can explore a town and create stories.",
+  "adopt me": "Adopt Me is a Roblox game about adopting pets, decorating houses, and trading.",
+  "dress to impress": "Dress to Impress is a fashion game where players create outfits based on themes.",
+  "murder mystery 2": "Murder Mystery 2 is a mystery game where players have different roles.",
+  "mm2": "MM2 is short for Murder Mystery 2, a Roblox mystery game.",
+  "blox fruits": "Blox Fruits is an adventure game inspired by anime, with abilities and exploration.",
+  "doors": "DOORS is a Roblox horror game where players explore rooms and avoid creatures.",
+  "dandys world": "Dandy's World is a multiplayer mascot-horror survival game.",
+  "regretevator": "Regretevator is a Roblox elevator game with unusual floors and characters.",
+  "fisch": "Fisch is a Roblox fishing game where players explore and catch different fish.",
+  "pressure": "Pressure is a Roblox horror game set in an underwater facility.",
+  "royale high": "Royale High is a fantasy roleplay game with outfits, classes, and exploration.",
+  "piggy": "Piggy is a Roblox survival game with puzzles and characters.",
+  "tower of hell": "Tower of Hell is an obstacle-course game where players climb challenging towers.",
+  "natural disaster survival": "Natural Disaster Survival is a game where players try to survive different disasters."
+};
+
+// Find an artist in the message
+function findArtist(text) {
+  return Object.keys(MUSIC_ARTISTS).find(artist =>
+    text.includes(artist)
+  );
+}
+
+// Find a Roblox game in the message
+function findRobloxGame(text) {
+  return Object.keys(ROBLOX_GAMES).find(game =>
+    text.includes(game)
+  );
+}
+
+// DEL'S RESPONSE SYSTEM
+function chooseReply(originalText) {
+  const text = normalize(originalText);
+
+  if (!text) return null;
+
+  // GREETINGS
+  if (/\b(hi+|hii+|hello+|hey+|heyy+|heyyy|hiya|heya|howdy|greetings)\b/.test(text)) {
+    return "hii :3";
+  }
+
+  if (/\b(good morning|morning)\b/.test(text)) {
+    return "good morning!! 💗";
+  }
+
+  if (/\b(good afternoon)\b/.test(text)) {
+    return "good afternoon!!";
+  }
+
+  if (/\b(good evening)\b/.test(text)) {
+    return "good evening :3";
+  }
+
+  // HOW ARE YOU?
+  if (
+    /\bhow are you\b/.test(text) ||
+    /\bhow r u\b/.test(text) ||
+    /\bhow are u\b/.test(text) ||
+    /\bhow have you been\b/.test(text) ||
+    /\bhow are things\b/.test(text)
+  ) {
+    return "im doing good!! how are you? 💗";
+  }
+
+  // THANK YOU
+  if (
+    /\b(thank you|thanks|ty|thx|tysm|thank u|i appreciate it)\b/.test(text)
+  ) {
+    return "you're welcome!! 💗";
+  }
+
+  // MUSIC ARTISTS
+  const artist = findArtist(text);
+
+  if (artist) {
+    if (/\b(genre|what genre|music genre|type of music)\b/.test(text)) {
+      return `${artist} is usually associated with ${MUSIC_ARTISTS[artist]}!`;
+    }
+
+    if (/\b(do you know|know|heard of|who is|who's|about)\b/.test(text)) {
+      return `I know ${artist}!! They're associated with ${MUSIC_ARTISTS[artist]}!`;
+    }
+
+    return `${artist}!! They're associated with ${MUSIC_ARTISTS[artist]}. Do you listen to them?`;
+  }
+
+  // GENERAL MUSIC QUESTIONS
+  if (/\b(music|songs|song|artist|artists|singer|band|bands)\b/.test(text)) {
+    return "I can recognize some music artists and tell you what genres they're associated with!";
+  }
+
+  // ROBLOX GAMES
+  const game = findRobloxGame(text);
+
+  if (game) {
+    return ROBLOX_GAMES[game];
+  }
+
+  if (/\b(roblox|roblox games|games on roblox)\b/.test(text)) {
+    return "I know some Roblox games!! You can ask me about games like Dandy's World, Fisch, Doors, and Dress to Impress.";
+  }
+
+  // SCIENCE
+  if (/\b(gravity|gravitation)\b/.test(text)) {
+    return "Gravity is the force that attracts objects with mass toward each other. It's what keeps us on the ground!";
+  }
+
+  if (/\b(atom|atoms|molecule|molecules)\b/.test(text)) {
+    return "Atoms are tiny building blocks that make up everything around us!";
+  }
+
+  if (/\b(photosynthesis)\b/.test(text)) {
+    return "Photosynthesis is how plants use sunlight, water, and carbon dioxide to make their own food!";
+  }
+
+  if (/\b(science|scientific)\b/.test(text)) {
+    return "Science helps us understand how the world works through observations and experiments!";
+  }
+
+  // SPACE
+  if (/\b(black hole|black holes)\b/.test(text)) {
+    return "A black hole is an area in space with gravity so strong that even light cannot escape!";
+  }
+
+  if (/\b(planet|planets|solar system)\b/.test(text)) {
+    return "Our solar system has eight planets orbiting the Sun. Earth is the third planet!";
+  }
+
+  if (/\b(star|stars)\b/.test(text)) {
+    return "Stars are huge balls of hot gas that produce light and heat. Our Sun is a star!";
+  }
+
+  if (/\b(galaxy|galaxies|milky way)\b/.test(text)) {
+    return "The Milky Way is the galaxy we live in. It contains billions of stars!";
+  }
+
+  if (/\b(moon|lunar)\b/.test(text)) {
+    return "The Moon is Earth's natural satellite. It orbits our planet!";
+  }
+
+  if (/\b(sun|sunlight)\b/.test(text)) {
+    return "The Sun is the star at the center of our solar system. It provides Earth with light and heat!";
+  }
+
+  if (/\b(space|universe|astronomy|astronaut|astronauts)\b/.test(text)) {
+    return "Space is HUGE!! There's so much to explore, from planets and stars to distant galaxies.";
+  }
+
+  // CONVERSATION
+  if (/\b(what are you doing|what are u doing|wyd|whatcha doing)\b/.test(text)) {
+    return "just hanging around here :3 what about you?";
+  }
+
+  if (/\b(what is your name|whats your name|who are you)\b/.test(text)) {
+    return "im Del!! 💗";
+  }
+
+  if (/\b(bye|goodbye|see you|cya|later)\b/.test(text)) {
+    return "byeee!!";
+  }
+
+  if (/\b(i love you|love you|ily)\b/.test(text)) {
+    return "awww!! 💗";
+  }
+
+  // No random filler replies
+  return null;
+}
+
+// ONLINE CHECK
+app.get("/", (req, res) => {
+  res.send("Del is online! 💗");
+});
+
+// MAGMA WEBHOOK
+app.post(
+  "/webhook",
+  express.raw({ type: "application/json" }),
+  async (req, res) => {
+    console.log("Magma callback received!");
+
+    try {
+      const signature = req.headers["x-webhook-signature"];
+
+      if (!SIGNING_SECRET) {
+        console.log("Signing secret missing!");
+        return res.sendStatus(500);
+      }
+
+      if (!signature) {
+        console.log("Signature missing!");
+        return res.sendStatus(401);
+      }
+
+      const expected = crypto
+        .createHmac("sha256", SIGNING_SECRET)
+        .update(req.body)
+        .digest("hex");
+
+      const received = Buffer.from(signature, "hex");
+      const calculated = Buffer.from(expected, "hex");
+
+      if (
+        received.length !== calculated.length ||
+        !crypto.timingSafeEqual(received, calculated)
+      ) {
+        console.log("Signature does not match!");
+        return res.sendStatus(401);
+      }
+
+      console.log("Signature verified!");
+
+      const message = JSON.parse(req.body.toString());
+
+      if (message.test === true) {
+        console.log("Test callback successful!");
+        return res.sendStatus(200);
+      }
+
+      if (typeof message.text !== "string") {
+        return res.sendStatus(200);
+      }
+
+      console.log("Received message:", message.text);
+
+      const text = message.text.toLowerCase();
+
+      // Only respond when Del is tagged
+      const taggedDel =
+        text.includes(BOT_ID) ||
+        text.includes(BOT_USERNAME.toLowerCase());
+
+      console.log("Del tagged:", taggedDel);
+
+      if (!taggedDel) {
+        console.log("Del was not tagged. Ignoring message.");
+        return res.sendStatus(200);
+      }
+
+      const reply = chooseReply(message.text);
+
+      // Stay quiet if Del doesn't recognize the message
+      if (!reply) {
+        console.log("No matching topic. Del will stay quiet.");
+        return res.sendStatus(200);
+      }
+
+      if (!MAGMA_WEBHOOK) {
+        console.log("Magma webhook URL missing!");
+        return res.sendStatus(500);
+      }
+
+      if (!message.channel) {
+        console.log("Channel missing from message!");
+        return res.sendStatus(200);
+      }
+
+      const response = await fetch(MAGMA_WEBHOOK, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          channel: message.channel,
+          text: reply
+        })
+      });
+
+      if (!response.ok) {
+        console.log("Magma reply failed:", await response.text());
+      } else {
+        console.log("Del replied successfully:", reply);
+      }
+
+      return res.sendStatus(200);
+
+    } catch (error) {
+      console.error("Webhook error:", error);
+      return res.sendStatus(500);
+    }
+  }
+);
+
+// START SERVER
 app.listen(PORT, () => {
-  console.log(`Rexi is running on port ${PORT}`);
+  console.log("Del is online! 💗");
+  console.log("Waiting for tagged messages...");
 });
